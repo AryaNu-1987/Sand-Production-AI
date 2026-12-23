@@ -34,12 +34,12 @@ st.markdown(
         /* Hero Banner - Gambar Offshore Rig + Gradasi Deep Navy -> Slate -> Crimson */
         .hero-card {
             background-image:
-                linear-gradient(125deg, rgba(15, 32, 39, 0.90) 0%, rgba(44, 62, 80, 0.72) 55%, rgba(199, 44, 65, 0.65) 130%),
-                url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80');
+                linear-gradient(125deg, rgba(15, 32, 39, 0.88) 0%, rgba(44, 62, 80, 0.68) 55%, rgba(199, 44, 65, 0.58) 130%),
+                url('https://images.unsplash.com/photo-1581094794329-c8112a89af12?auto=format&fit=crop&w=1600&q=80');
             background-size: cover;
-            background-position: center 40%;
+            background-position: center 45%;
             border-radius: 16px;
-            padding: 2.4rem 2.6rem;
+            padding: 2.6rem 2.8rem;
             color: #FFFFFF;
             margin-bottom: 1.5rem;
             box-shadow: 0 10px 30px rgba(15, 32, 39, 0.12);
@@ -49,18 +49,19 @@ st.markdown(
             font-size: 0.75rem;
             letter-spacing: 0.06em;
             text-transform: uppercase;
-            color: rgba(255, 255, 255, 0.80);
-            margin-bottom: 0.5rem;
+            color: rgba(255, 255, 255, 0.82);
+            margin-bottom: 0.55rem;
             text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
         }
         .hero-title {
-            font-size: 2rem;
+            font-size: 1.95rem;
             font-weight: 700;
-            letter-spacing: -0.025em;
-            line-height: 1.15;
+            letter-spacing: 0.03em;
+            line-height: 1.2;
+            text-transform: uppercase;
             margin: 0;
             color: #FFFFFF;
-            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
         }
 
         /* Metric Cards */
@@ -191,7 +192,7 @@ st.markdown(
     """
     <div class="hero-card">
         <div class="hero-eyebrow">Well Integrity &amp; Anomaly Detection &nbsp;·&nbsp; Isolation Forest</div>
-        <div class="hero-title">Sand Production &amp; Choke Erosion Monitor</div>
+        <div class="hero-title">SAND PRODUCTION &amp; CHOKE EROSION MONITOR</div>
     </div>
     """,
     unsafe_allow_html=True
