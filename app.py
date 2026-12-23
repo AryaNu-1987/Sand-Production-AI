@@ -12,12 +12,46 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# ==========================================
+# CSS STYLE & HEADER BANNER RIG OFFSHORE
+# ==========================================
 st.markdown(
     """
     <style>
         .block-container {
-            padding-top: 1.5rem;
+            padding-top: 0rem;
             padding-bottom: 1.5rem;
+        }
+        /* Header Banner with Offshore Rig Image */
+        .header-banner {
+            background-image: linear-gradient(to right, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.45)), 
+                              url('https://raw.githubusercontent.com/AryaNu-1987/Sand-Production-AI/main/banner_rig.jpg');
+            /* Fallback url if custom image hasn't been uploaded, or use direct unsplash */
+            background-image: linear-gradient(to right, rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.3)), 
+                              url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80');
+            background-size: cover;
+            background-position: center 38%;
+            border-radius: 4px;
+            padding: 2.2rem 2rem;
+            color: #FFFFFF;
+            margin-bottom: 1.2rem;
+            border-bottom: 3px solid #0969DA;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .header-title {
+            font-size: 1.65rem;
+            font-weight: 700;
+            margin: 0;
+            color: #FFFFFF;
+            letter-spacing: -0.01em;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .header-subtitle {
+            font-size: 0.85rem;
+            color: #E2E8F0;
+            margin: 4px 0 0 0;
+            font-weight: 500;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.5);
         }
         div[data-testid="stMetric"] {
             background-color: transparent;
@@ -37,12 +71,6 @@ st.markdown(
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             font-size: 1.35rem;
             font-weight: 600;
-        }
-        h1 {
-            font-size: 1.35rem;
-            font-weight: 600;
-            color: #1F2328;
-            margin-bottom: 0.2rem;
         }
         h2, h3 {
             font-size: 1.05rem;
@@ -68,8 +96,16 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-st.markdown("<h1>Sand Production & Choke Erosion Monitor</h1>", unsafe_allow_html=True)
-st.caption("Model: Isolation Forest | Mode: Flexible Schema Input")
+# Header Banner Jumbotron
+st.markdown(
+    """
+    <div class="header-banner">
+        <div class="header-title">Sand Production & Choke Erosion Monitor</div>
+        <div class="header-subtitle">Real-time Well Integrity & Anomaly Detection System — Isolation Forest AI</div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
 @st.cache_data
 def load_sample_data(seed=42):
@@ -109,6 +145,10 @@ def read_any_tabular(file):
     else:
         raise ValueError("Format file tidak didukung.")
 
+def clean_label(col_name):
+    text = str(col_name).replace("_", " ").strip()
+    return text.title()
+
 st.sidebar.markdown("**DATA SOURCE**")
 uploaded_file = st.sidebar.file_uploader(
     "Upload file (CSV / Excel / JSON / Parquet)",
@@ -135,12 +175,18 @@ all_cols = df_raw.columns.tolist()
 time_guess = next((c for c in all_cols if "time" in c.lower() or "date" in c.lower() or "tgl" in c.lower() or "waktu" in c.lower()), None)
 time_options = ["(Urutan Baris)"] + all_cols
 default_time_idx = time_options.index(time_guess) if time_guess in time_options else 0
-selected_time = st.sidebar.selectbox("Kolom Waktu", time_options, index=default_time_idx)
+selected_time = st.sidebar.selectbox(
+    "Kolom Waktu",
+    time_options,
+    index=default_time_idx,
+    format_func=clean_label
+)
 
 selected_features = st.sidebar.multiselect(
     "Parameter yang Dianalisis (min. 1)",
     options=numeric_cols,
-    default=numeric_cols[:4]
+    default=numeric_cols[:4],
+    format_func=clean_label
 )
 if not selected_features:
     st.warning("Pilih minimal 1 kolom angka di sidebar.")
@@ -218,10 +264,15 @@ st.markdown(f"<div class='status-line {st_cls}'>{msg}</div>", unsafe_allow_html=
 tab1, tab2, tab3 = st.tabs(["Trends", "Drivers & Alerts", "Data Table"])
 
 with tab1:
-    plot_param = st.selectbox("Pilih parameter pembanding di grafik bawah:", selected_features, index=0)
+    plot_param = st.selectbox(
+        "Pilih parameter pembanding di grafik bawah:",
+        selected_features,
+        index=0,
+        format_func=clean_label
+    )
     fig = make_subplots(
         rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08,
-        subplot_titles=("Risk Index (Anomaly Score)", plot_param)
+        subplot_titles=("Risk Index (Anomaly Score)", clean_label(plot_param))
     )
     fig.add_trace(
         go.Scatter(x=df_res["_x_axis"], y=df_res["risk_index"], name="Risk Index", mode="lines",
@@ -231,17 +282,17 @@ with tab1:
     fig.add_hline(y=threshold_amber, line_dash="dot", line_color="#B45309", line_width=1.1, row=1, col=1)
     fig.add_hline(y=threshold_red, line_dash="dot", line_color="#B91C1C", line_width=1.1, row=1, col=1)
     fig.add_trace(
-        go.Scatter(x=df_res["_x_axis"], y=X_df[plot_param], name=plot_param, mode="lines",
+        go.Scatter(x=df_res["_x_axis"], y=X_df[plot_param], name=clean_label(plot_param), mode="lines",
                    line=dict(color="#0969DA", width=1.4)),
         row=2, col=1
     )
     fig.update_yaxes(title_text="Score", range=[0, 1.05], showgrid=True, gridcolor="#E5E7EB", row=1, col=1)
-    fig.update_yaxes(title_text=plot_param, showgrid=True, gridcolor="#E5E7EB", row=2, col=1)
+    fig.update_yaxes(title_text=clean_label(plot_param), showgrid=True, gridcolor="#E5E7EB", row=2, col=1)
     fig.update_xaxes(showgrid=True, gridcolor="#E5E7EB")
     fig.update_layout(
         height=540, hovermode="x unified",
         plot_bgcolor="#FFFFFF", paper_bgcolor="#FFFFFF",
-font=dict(family="ui-monospace, SFMono-Regular, Menlo, monospace", size=11, color="#1F2328"),
+        font=dict(family="ui-monospace, SFMono-Regular, Menlo, monospace", size=11, color="#1F2328"),
         margin=dict(l=45, r=45, t=45, b=25)
     )
     st.plotly_chart(fig, use_container_width=True)
@@ -253,7 +304,7 @@ with tab2:
         z_latest = z_all.iloc[-1]
         z_pct = (z_latest / (z_latest.sum() + 1e-9)) * 100
         driver_df = pd.DataFrame({
-            "Parameter": selected_features,
+            "Parameter": [clean_label(c) for c in selected_features],
             "Share (%)": np.round(z_pct.values, 1)
         }).sort_values("Share (%)", ascending=True)
         fig_bar = go.Figure(
