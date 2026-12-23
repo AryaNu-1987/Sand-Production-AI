@@ -31,27 +31,27 @@ st.markdown(
             max-width: 1200px;
         }
 
-        /* Hero Banner - Gambar Offshore Rig + Gradasi Deep Navy -> Slate -> Crimson */
+        /* Hero Banner - Gambar Rig Offshore Kamu + Gradasi Deep Navy -> Slate -> Crimson */
         .hero-card {
             background-image:
-                linear-gradient(125deg, rgba(15, 32, 39, 0.88) 0%, rgba(44, 62, 80, 0.68) 55%, rgba(199, 44, 65, 0.58) 130%),
-                url('https://images.unsplash.com/photo-1581094794329-c8112a89af12?auto=format&fit=crop&w=1600&q=80');
+                linear-gradient(125deg, rgba(15, 32, 39, 0.85) 0%, rgba(44, 62, 80, 0.55) 55%, rgba(199, 44, 65, 0.45) 130%),
+                url('https://raw.githubusercontent.com/AryaNu-1987/Sand-Production-AI/main/banner_rig.jpg');
             background-size: cover;
             background-position: center 45%;
             border-radius: 16px;
-            padding: 2.6rem 2.8rem;
+            padding: 2.8rem 2.8rem;
             color: #FFFFFF;
             margin-bottom: 1.5rem;
-            box-shadow: 0 10px 30px rgba(15, 32, 39, 0.12);
+            box-shadow: 0 10px 30px rgba(15, 32, 39, 0.14);
         }
         .hero-eyebrow {
             font-family: 'JetBrains Mono', monospace;
             font-size: 0.75rem;
             letter-spacing: 0.06em;
             text-transform: uppercase;
-            color: rgba(255, 255, 255, 0.82);
+            color: rgba(255, 255, 255, 0.85);
             margin-bottom: 0.55rem;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
         }
         .hero-title {
             font-size: 1.95rem;
@@ -61,7 +61,7 @@ st.markdown(
             text-transform: uppercase;
             margin: 0;
             color: #FFFFFF;
-            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
         }
 
         /* Metric Cards */
