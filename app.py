@@ -14,13 +14,19 @@ st.set_page_config(
 )
 
 def get_base64_image(image_path):
-    try:
-        with open(image_path, "rb") as img_file:
-            return base64.b64encode(img_file.read()).decode()
-    except Exception:
-        return ""
+    for name in [image_path, image_path.replace(".jpeg", ".jpg"), image_path.replace(".jpg", ".jpeg")]:
+        try:
+            with open(name, "rb") as img_file:
+                return base64.b64encode(img_file.read()).decode()
+        except Exception:
+            continue
+    return ""
 
 bg_img = get_base64_image("banner_rig.jpeg")
+if bg_img:
+    bg_css = f"linear-gradient(125deg, rgba(15, 32, 39, 0.85) 0%, rgba(44, 62, 80, 0.55) 55%, rgba(199, 44, 65, 0.45) 130%), url('data:image/jpeg;base64,{bg_img}')"
+else:
+    bg_css = "linear-gradient(125deg, #0F2027 0%, #2C3E50 55%, #C72C41 130%)"
 
 # ==========================================
 # CSS: CLEAN EDITORIAL STYLE + OFFSHORE HERO
@@ -41,11 +47,8 @@ st.markdown(
             max-width: 1200px;
         }}
 
-        /* Hero Banner - Gambar Rig Offshore (banner_rig.jpeg) + Gradasi */
         .hero-card {{
-            background-image:
-                linear-gradient(125deg, rgba(15, 32, 39, 0.85) 0%, rgba(44, 62, 80, 0.55) 55%, rgba(199, 44, 65, 0.45) 130%),
-                url('data:image/jpeg;base64,{bg_img}');
+            background-image: {bg_css};
             background-size: cover;
             background-position: center 45%;
             border-radius: 16px;
@@ -74,7 +77,6 @@ st.markdown(
             text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
         }}
 
-        /* Metric Cards */
         div[data-testid="stMetric"] {{
             background: linear-gradient(145deg, #F8FAFC 0%, #F1F5F9 100%);
             border: 1px solid #E2E8F0;
@@ -98,7 +100,6 @@ st.markdown(
             letter-spacing: -0.02em;
         }}
 
-        /* Status Pill Bar */
         .status-pill {{
             display: inline-flex;
             align-items: center;
@@ -126,7 +127,6 @@ st.markdown(
             border: 1px solid #FECACA;
         }}
 
-        /* Summary Card */
         .summary-card {{
             background: linear-gradient(135deg, #F8FAFC 0%, #FFFFFF 60%, #F1F5F9 100%);
             border: 1px solid #E2E8F0;
@@ -153,7 +153,6 @@ st.markdown(
             font-weight: 600;
         }}
 
-        /* Tabs Styling - Oval / Pill seperti Status */
         .stTabs [data-baseweb="tab-list"] {{
             gap: 10px;
             border-bottom: none;
@@ -185,7 +184,6 @@ st.markdown(
             display: none !important;
         }}
 
-        /* Sidebar clean */
         section[data-testid="stSidebar"] {{
             background-color: #F8FAFC;
             border-right: 1px solid #E2E8F0;
@@ -195,9 +193,6 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-# ==========================================
-# HERO BANNER
-# ==========================================
 st.markdown(
     """
     <div class="hero-card">
@@ -314,6 +309,24 @@ if selected_time != "(Urutan Baris)":
 else:
     df_res["_x_axis"] = np.arange(len(df_res))
 
+# Filter otomatis kondisi shut-in (mengurangi false alarm transien)
+stream_col = next((c for c in numeric_cols if "on_stream" in c.lower() or "stream_hrs" in c.lower()), None)
+if stream_col is not None:
+    filter_shutin = st.sidebar.checkbox(f"Saring data shut-in ({clean_label(stream_col)} = 0)", value=True)
+    if filter_shutin:
+        df_res = df_res[pd.to_numeric(df_res[stream_col], errors="coerce").fillna(0) > 0].reset_index(drop=True)
+        if df_res.empty:
+            st.warning("Semua baris tersaring karena nilai On Stream = 0.")
+            st.stop()
+
+st.sidebar.markdown("---")
+st.sidebar.markdown("**AIoT STREAMING SIMULATION**")
+max_rows = len(df_res)
+if max_rows > 20:
+    stream_pct = st.sidebar.slider("Batas data masuk (%)", 20, 100, 100, 5, help="Mensimulasikan data sensor masuk bertahap (Edge/Cloud stream)")
+    cut_idx = max(10, int(max_rows * (stream_pct / 100.0)))
+    df_res = df_res.iloc[:cut_idx].copy().reset_index(drop=True)
+
 st.sidebar.markdown("---")
 st.sidebar.markdown("**THRESHOLDS**")
 threshold_amber = st.sidebar.slider("Amber threshold", 0.40, 0.85, 0.65, 0.05)
@@ -325,7 +338,7 @@ with st.sidebar.expander("Model config"):
     contamination = st.slider("Contamination", 0.01, 0.15, 0.05, 0.01)
 
 # ==========================================
-# MODEL INFERENCE
+# MODEL INFERENCE (CALIBRATED RISK INDEX)
 # ==========================================
 X_df = df_res[selected_features].copy()
 for c in selected_features:
@@ -340,8 +353,18 @@ X_all = scaler.transform(X_df)
 model = IsolationForest(contamination=contamination, random_state=42)
 model.fit(X_train)
 
+# Kalibrasi berbasis baseline (mencegah data normal dipaksa bernilai 1.000)
+train_scores = -model.decision_function(X_train)
 raw_scores = -model.decision_function(X_all)
-df_res["risk_index"] = np.round((raw_scores - raw_scores.min()) / (raw_scores.max() - raw_scores.min() + 1e-9), 3)
+
+baseline_med = float(np.median(train_scores))
+baseline_std = float(np.std(train_scores)) + 1e-6
+z_risk = (raw_scores - baseline_med) / baseline_std
+
+# Fungsi logistik (sigmoid) agar titik normal ada di kisaran 0.1 - 0.45,
+# dan anomali ekstrem naik mendekati 0.8 - 1.0
+risk_calibrated = 1.0 / (1.0 + np.exp(-(z_risk - 1.8) * 1.15))
+df_res["risk_index"] = np.round(np.clip(risk_calibrated, 0.0, 1.0), 3)
 
 z_all = pd.DataFrame(np.abs(X_all), columns=selected_features, index=df_res.index)
 
@@ -376,9 +399,6 @@ else:
     status_msg = f"STATUS GREEN  ·  {selected_well}  ·  Risk {current_risk:.3f}  ·  Beroperasi dalam batas normal"
     rekomendasi = "Operasi sumur saat ini berada dalam batas baseline yang aman. Lanjutkan pemantauan rutin."
 
-# ==========================================
-# KPI CARDS
-# ==========================================
 c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Asset", selected_well)
 c2.metric("Risk Index", f"{current_risk:.3f}")
@@ -388,9 +408,6 @@ c5.metric("Features", str(len(selected_features)))
 
 st.markdown(f"<div class='status-pill {pill_cls}'>{status_msg}</div>", unsafe_allow_html=True)
 
-# ==========================================
-# KESIMPULAN OTOMATIS
-# ==========================================
 if alert_count == 0:
     ringkasan_teks = (
         f"Dari total <b>{total_rows:,}</b> data pengamatan pada aset <b>{selected_well}</b>, "
@@ -416,9 +433,6 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-# ==========================================
-# TABS
-# ==========================================
 tab1, tab2, tab3 = st.tabs(["Trends", "Drivers & Alerts", "Data Table"])
 
 with tab1:
@@ -430,7 +444,7 @@ with tab1:
     )
     fig = make_subplots(
         rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.10,
-        subplot_titles=("Risk Index (Anomaly Score)", clean_label(plot_param))
+        subplot_titles=("Risk Index (Calibrated Anomaly Score)", clean_label(plot_param))
     )
     fig.add_trace(
         go.Scatter(x=df_res["_x_axis"], y=df_res["risk_index"], name="Risk Index", mode="lines",
