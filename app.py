@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import base64
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from sklearn.ensemble import IsolationForest
@@ -12,30 +13,39 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+def get_base64_image(image_path):
+    try:
+        with open(image_path, "rb") as img_file:
+            return base64.b64encode(img_file.read()).decode()
+    except Exception:
+        return ""
+
+bg_img = get_base64_image("banner_rig.jpeg")
+
 # ==========================================
 # CSS: CLEAN EDITORIAL STYLE + OFFSHORE HERO
 # ==========================================
 st.markdown(
-    """
+    f"""
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
-        html, body, [class*="css"] {
+        html, body, [class*="css"] {{
             font-family: 'Inter', sans-serif;
             background-color: #FFFFFF;
             color: #1A1A1A;
-        }
-        .block-container {
+        }}
+        .block-container {{
             padding-top: 2rem;
             padding-bottom: 2.5rem;
             max-width: 1200px;
-        }
+        }}
 
-        /* Hero Banner - Gambar Rig Offshore Kamu + Gradasi Deep Navy -> Slate -> Crimson */
-        .hero-card {
+        /* Hero Banner - Gambar Rig Offshore (banner_rig.jpeg) + Gradasi */
+        .hero-card {{
             background-image:
                 linear-gradient(125deg, rgba(15, 32, 39, 0.85) 0%, rgba(44, 62, 80, 0.55) 55%, rgba(199, 44, 65, 0.45) 130%),
-                url('https://raw.githubusercontent.com/AryaNu-1987/Sand-Production-AI/main/banner_rig.jpg');
+                url('data:image/jpeg;base64,{bg_img}');
             background-size: cover;
             background-position: center 45%;
             border-radius: 16px;
@@ -43,8 +53,8 @@ st.markdown(
             color: #FFFFFF;
             margin-bottom: 1.5rem;
             box-shadow: 0 10px 30px rgba(15, 32, 39, 0.14);
-        }
-        .hero-eyebrow {
+        }}
+        .hero-eyebrow {{
             font-family: 'JetBrains Mono', monospace;
             font-size: 0.75rem;
             letter-spacing: 0.06em;
@@ -52,8 +62,8 @@ st.markdown(
             color: rgba(255, 255, 255, 0.85);
             margin-bottom: 0.55rem;
             text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-        }
-        .hero-title {
+        }}
+        .hero-title {{
             font-size: 1.95rem;
             font-weight: 700;
             letter-spacing: 0.03em;
@@ -62,34 +72,34 @@ st.markdown(
             margin: 0;
             color: #FFFFFF;
             text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-        }
+        }}
 
         /* Metric Cards */
-        div[data-testid="stMetric"] {
+        div[data-testid="stMetric"] {{
             background: linear-gradient(145deg, #F8FAFC 0%, #F1F5F9 100%);
             border: 1px solid #E2E8F0;
             border-radius: 14px;
             padding: 16px 18px;
             box-shadow: none;
-        }
-        div[data-testid="stMetricLabel"] p {
+        }}
+        div[data-testid="stMetricLabel"] p {{
             font-family: 'JetBrains Mono', monospace;
             color: #64748B;
             font-size: 0.7rem;
             font-weight: 500;
             text-transform: uppercase;
             letter-spacing: 0.05em;
-        }
-        div[data-testid="stMetricValue"] {
+        }}
+        div[data-testid="stMetricValue"] {{
             color: #0F2027;
             font-family: 'Inter', sans-serif;
             font-size: 1.55rem;
             font-weight: 700;
             letter-spacing: -0.02em;
-        }
+        }}
 
         /* Status Pill Bar */
-        .status-pill {
+        .status-pill {{
             display: inline-flex;
             align-items: center;
             gap: 8px;
@@ -99,57 +109,57 @@ st.markdown(
             padding: 8px 18px;
             border-radius: 999px;
             margin: 0.5rem 0 1.2rem 0;
-        }
-        .pill-green {
+        }}
+        .pill-green {{
             background: #F1F5F9;
             color: #0F2027;
             border: 1px solid #CBD5E1;
-        }
-        .pill-amber {
+        }}
+        .pill-amber {{
             background: #FEF3C7;
             color: #92400E;
             border: 1px solid #FDE68A;
-        }
-        .pill-red {
+        }}
+        .pill-red {{
             background: #FEE2E2;
             color: #991B1B;
             border: 1px solid #FECACA;
-        }
+        }}
 
         /* Summary Card */
-        .summary-card {
+        .summary-card {{
             background: linear-gradient(135deg, #F8FAFC 0%, #FFFFFF 60%, #F1F5F9 100%);
             border: 1px solid #E2E8F0;
             border-radius: 16px;
             padding: 1.4rem 1.8rem;
             margin-bottom: 1.8rem;
-        }
-        .summary-label {
+        }}
+        .summary-label {{
             font-family: 'JetBrains Mono', monospace;
             font-size: 0.72rem;
             text-transform: uppercase;
             letter-spacing: 0.06em;
             color: #64748B;
             margin-bottom: 0.45rem;
-        }
-        .summary-text {
+        }}
+        .summary-text {{
             font-size: 0.94rem;
             line-height: 1.65;
             color: #334155;
             margin: 0;
-        }
-        .summary-text b {
+        }}
+        .summary-text b {{
             color: #0F2027;
             font-weight: 600;
-        }
+        }}
 
         /* Tabs Styling - Oval / Pill seperti Status */
-        .stTabs [data-baseweb="tab-list"] {
+        .stTabs [data-baseweb="tab-list"] {{
             gap: 10px;
             border-bottom: none;
             padding: 4px 0 10px 0;
-        }
-        .stTabs [data-baseweb="tab"] {
+        }}
+        .stTabs [data-baseweb="tab"] {{
             height: auto !important;
             font-family: 'Inter', sans-serif !important;
             font-size: 0.86rem !important;
@@ -160,26 +170,26 @@ st.markdown(
             border: 1px solid #CBD5E1 !important;
             background-color: #F8FAFC !important;
             transition: all 0.15s ease;
-        }
-        .stTabs [data-baseweb="tab"]:hover {
+        }}
+        .stTabs [data-baseweb="tab"]:hover {{
             border-color: #0F2027 !important;
             color: #0F2027 !important;
-        }
-        .stTabs button[aria-selected="true"] {
+        }}
+        .stTabs button[aria-selected="true"] {{
             background-color: #0F2027 !important;
             color: #FFFFFF !important;
             border: 1px solid #0F2027 !important;
-        }
+        }}
         .stTabs [data-baseweb="tab-highlight"],
-        .stTabs [data-baseweb="tab-border"] {
+        .stTabs [data-baseweb="tab-border"] {{
             display: none !important;
-        }
+        }}
 
         /* Sidebar clean */
-        section[data-testid="stSidebar"] {
+        section[data-testid="stSidebar"] {{
             background-color: #F8FAFC;
             border-right: 1px solid #E2E8F0;
-        }
+        }}
     </style>
     """,
     unsafe_allow_html=True
