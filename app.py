@@ -241,4 +241,52 @@ with tab1:
     fig.update_layout(
         height=540, hovermode="x unified",
         plot_bgcolor="#FFFFFF", paper_bgcolor="#FFFFFF",
-        font=dict(family="ui-monospace,
+font=dict(family="ui-monospace, SFMono-Regular, Menlo, monospace", size=11, color="#1F2328"),
+        margin=dict(l=45, r=45, t=45, b=25)
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+with tab2:
+    col_l, col_r = st.columns([1, 1.4])
+    with col_l:
+        st.subheader("Deviation Drivers (Latest)")
+        z_latest = z_all.iloc[-1]
+        z_pct = (z_latest / (z_latest.sum() + 1e-9)) * 100
+        driver_df = pd.DataFrame({
+            "Parameter": selected_features,
+            "Share (%)": np.round(z_pct.values, 1)
+        }).sort_values("Share (%)", ascending=True)
+        fig_bar = go.Figure(
+            go.Bar(
+                x=driver_df["Share (%)"], y=driver_df["Parameter"],
+                orientation="h", marker_color="#1F2328",
+                text=[f"{v:.1f}%" for v in driver_df["Share (%)"]],
+                textposition="outside"
+            )
+        )
+        fig_bar.update_layout(
+            height=260, plot_bgcolor="#FFFFFF", paper_bgcolor="#FFFFFF",
+            font=dict(family="ui-monospace, SFMono-Regular, Menlo, monospace", size=11, color="#1F2328"),
+            xaxis=dict(range=[0, max(driver_df["Share (%)"].max() * 1.25, 40)], showgrid=True, gridcolor="#E5E7EB"),
+            margin=dict(l=10, r=30, t=10, b=25)
+        )
+        st.plotly_chart(fig_bar, use_container_width=True)
+
+    with col_r:
+        st.subheader("Alert Rows")
+        alerts_df = df_res[df_res["alert_flag"]].drop(columns=["_x_axis"])
+        if alerts_df.empty:
+            st.caption("No alerts triggered.")
+        else:
+            st.dataframe(alerts_df.tail(50), use_container_width=True, hide_index=True)
+
+with tab3:
+    out_df = df_res.drop(columns=["_x_axis"])
+    st.dataframe(out_df.tail(150), use_container_width=True, hide_index=True)
+    csv_out = out_df.to_csv(index=False).encode("utf-8")
+    st.download_button(
+        label="Export Output CSV",
+        data=csv_out,
+        file_name=f"anomaly_output_{selected_well}.csv",
+        mime="text/csv"
+    )
