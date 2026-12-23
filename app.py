@@ -22,11 +22,7 @@ st.markdown(
             padding-top: 0rem;
             padding-bottom: 1.5rem;
         }
-        /* Header Banner with Offshore Rig Image */
         .header-banner {
-            background-image: linear-gradient(to right, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.45)), 
-                              url('https://raw.githubusercontent.com/AryaNu-1987/Sand-Production-AI/main/banner_rig.jpg');
-            /* Fallback url if custom image hasn't been uploaded, or use direct unsplash */
             background-image: linear-gradient(to right, rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.3)), 
                               url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80');
             background-size: cover;
@@ -84,19 +80,37 @@ st.markdown(
             border: 1px solid #D0D7DE;
             border-left-width: 4px;
             border-radius: 2px;
-            margin: 8px 0 14px 0;
+            margin: 8px 0 10px 0;
             background-color: #F6F8FA;
             color: #1F2328;
         }
         .st-ok { border-left-color: #1F2328; }
         .st-amber { border-left-color: #B45309; background-color: #FFFBEB; }
         .st-red { border-left-color: #B91C1C; background-color: #FEF2F2; }
+        .summary-box {
+            background-color: #F8FAFC;
+            border: 1px solid #CBD5E1;
+            border-left: 4px solid #0969DA;
+            border-radius: 4px;
+            padding: 14px 16px;
+            margin: 8px 0 18px 0;
+            color: #1E293B;
+            font-size: 0.9rem;
+            line-height: 1.55;
+        }
+        .summary-title {
+            font-weight: 700;
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #0F172A;
+            margin-bottom: 6px;
+        }
     </style>
     """,
     unsafe_allow_html=True
 )
 
-# Header Banner Jumbotron
 st.markdown(
     """
     <div class="header-banner">
@@ -240,17 +254,32 @@ consec = above.groupby((~above).cumsum()).cumsum()
 df_res["alert_flag"] = consec >= min_persistence
 
 alert_count = int(df_res["alert_flag"].sum())
+total_rows = len(df_res)
+alert_pct = (alert_count / total_rows * 100) if total_rows > 0 else 0.0
 current_risk = float(df_res["risk_index"].iloc[-1])
+
+# Hitung pemicu utama (Top Driver) pada titik risiko tertinggi
+peak_idx = int(df_res["risk_index"].idxmax())
+peak_risk = float(df_res["risk_index"].iloc[peak_idx])
+peak_time_val = df_res["_x_axis"].iloc[peak_idx]
+peak_time_str = peak_time_val.strftime("%Y-%m-%d %H:%M") if hasattr(peak_time_val, "strftime") else f"Baris #{peak_time_val}"
+z_peak = z_all.iloc[peak_idx]
+top_driver_col = z_peak.idxmax()
+top_driver_name = clean_label(top_driver_col)
+top_driver_share = (z_peak.max() / (z_peak.sum() + 1e-9)) * 100
 
 if current_risk >= threshold_red:
     status_label, st_cls = "RED", "st-red"
     msg = f"[{selected_well}] STATUS=RED | RISK={current_risk:.3f} | High anomaly detected on selected parameters."
+    rekomendasi = "Segera lakukan pengecekan operasional di lapangan, evaluasi kondisi fisik choke valve, dan pertimbangkan penyesuaian bukaan choke sementara."
 elif current_risk >= threshold_amber:
     status_label, st_cls = "AMBER", "st-amber"
     msg = f"[{selected_well}] STATUS=AMBER | RISK={current_risk:.3f} | Early deviation detected. Monitor trend."
+    rekomendasi = "Lakukan pemantauan ketat terhadap tren parameter dalam 24–72 jam ke depan serta pastikan tidak ada gangguan sensor atau transien operasi normal."
 else:
     status_label, st_cls = "GREEN", "st-ok"
     msg = f"[{selected_well}] STATUS=GREEN | RISK={current_risk:.3f} | Operation within baseline."
+    rekomendasi = "Operasi sumur saat ini berada dalam batas normal (baseline). Lanjutkan pemantauan rutin."
 
 c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("ASSET", selected_well)
@@ -260,6 +289,34 @@ c4.metric("ALERT POINTS", str(alert_count))
 c5.metric("FEATURES", str(len(selected_features)))
 
 st.markdown(f"<div class='status-line {st_cls}'>{msg}</div>", unsafe_allow_html=True)
+
+# ==========================================
+# KOTAK KESIMPULAN OTOMATIS
+# ==========================================
+if alert_count == 0:
+    ringkasan_teks = (
+        f"Dari total <b>{total_rows:,}</b> data pengamatan pada aset <b>{selected_well}</b>, "
+        f"tidak ditemukan anomali persisten (di atas ambang Amber {threshold_amber:.2f} selama minimal {min_persistence} titik berurutan). "
+        f"Skor risiko tertinggi tercatat sebesar <b>{peak_risk:.3f}</b> pada <b>{peak_time_str}</b> dengan deviasi terbesar berasal dari parameter <b>{top_driver_name}</b> ({top_driver_share:.1f}%). "
+        f"<b>Rekomendasi:</b> {rekomendasi}"
+    )
+else:
+    ringkasan_teks = (
+        f"Dari total <b>{total_rows:,}</b> data pengamatan pada aset <b>{selected_well}</b>, "
+        f"model mendeteksi <b>{alert_count:,} titik anomali ({alert_pct:.1f}%)</b> yang melampaui ambang peringatan. "
+        f"Puncak risiko tertinggi mencapai <b>{peak_risk:.3f}</b> pada <b>{peak_time_str}</b>, dengan pemicu penyimpangan utama berasal dari parameter <b>{top_driver_name}</b> (kontribusi <b>{top_driver_share:.1f}%</b>). "
+        f"<b>Rekomendasi:</b> {rekomendasi}"
+    )
+
+st.markdown(
+    f"""
+    <div class="summary-box">
+        <div class="summary-title">Kesimpulan Analisis Data</div>
+        <div>{ringkasan_teks}</div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
 tab1, tab2, tab3 = st.tabs(["Trends", "Drivers & Alerts", "Data Table"])
 
